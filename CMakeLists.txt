@@ -14,8 +14,8 @@ project(tslib LANGUAGES C)
 
 include(GNUInstallDirs)
 
-option(BUILD_SHARED_LIBS "ON:  tslib is build as shared; 
-			  OFF: tslib is build as static" ON)
+option(BUILD_SHARED_LIBS "ON:  tslib is build as shared;
+			  OFF: tslib is build as static" OFF)
 option(ENABLE_TOOLS "build additional tools" ON)
 
 set(LIBTS_VERSION_CURRENT 10)

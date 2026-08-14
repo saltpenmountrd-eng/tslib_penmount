@@ -11,7 +11,7 @@
 
 macro(TSLIB_CHECK_MODULE module_name default_option help_string)
 	option(enable-${module_name} ${help_string} ${default_option})
-	option(static-${module_name} OFF)
+	option(static-${module_name} "Build ${module_name} module statically into libtslib instead of as a loadable plugin" ${default_option})
 
 	set(module_sources ${ARGN})
 
