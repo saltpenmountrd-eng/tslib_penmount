@@ -48,9 +48,54 @@
 #define BITS_PER_LONG           (sizeof(long) * BITS_PER_BYTE)
 #define BITS_TO_LONGS(nr)       DIV_ROUND_UP(nr, BITS_PER_BYTE * sizeof(long))
 
+/* PenMount USB vendor ID */
+#define PENMOUNT_VENDOR_ID	0x14E1
+
 static int is_event_device(const struct dirent *dir)
 {
 	return strncmp(EVENT_DEV_NAME, dir->d_name, 5) == 0;
+}
+
+/* scan /dev/input/eventX devices and return the first one whose USB
+ * vendor ID matches "vid", or NULL if none is found.
+ */
+static char *scan_devices_by_vid(unsigned short vid)
+{
+	struct dirent **namelist;
+	int i, ndev;
+	char *filename = NULL;
+	struct input_id id;
+
+	ndev = scandir(DEV_INPUT_EVENT, &namelist, is_event_device, alphasort);
+	if (ndev <= 0)
+		return NULL;
+
+	for (i = 0; i < ndev; i++) {
+		char fname[512];
+		int fd = -1;
+
+		snprintf(fname, sizeof(fname),
+			 "%s/%s", DEV_INPUT_EVENT, namelist[i]->d_name);
+		fd = open(fname, O_RDONLY);
+		if (fd < 0)
+			continue;
+
+		if (ioctl(fd, EVIOCGID, &id) < 0 || id.vendor != vid) {
+			close(fd);
+			continue;
+		}
+
+		close(fd);
+		filename = strdup(fname);
+		break;
+	}
+
+	for (i = 0; i < ndev; ++i)
+		free(namelist[i]);
+
+	free(namelist);
+
+	return filename;
 }
 
 static char *scan_devices(void)
@@ -128,13 +173,27 @@ struct tsdev *ts_setup(const char *dev_name, int nonblock)
 	if (dev_name != NULL) {
 		ts = ts_open(dev_name, nonblock);
 	} else {
-		defname = &ts_name_default[0];
-		while (*defname != NULL) {
-			ts = ts_open(*defname, nonblock);
-			if (ts != NULL)
-				break;
+#if defined (__linux__)
+		/* TSLIB_TSDEVICE is not set: look for a PenMount device
+		 * among /dev/input/eventX by USB vendor ID first.
+		 */
+		fname = scan_devices_by_vid(PENMOUNT_VENDOR_ID);
+		if (fname) {
+			ts = ts_open(fname, nonblock);
+			free(fname);
+			fname = NULL;
+		}
+#endif /* __linux__ */
 
-			++defname;
+		if (!ts) {
+			defname = &ts_name_default[0];
+			while (*defname != NULL) {
+				ts = ts_open(*defname, nonblock);
+				if (ts != NULL)
+					break;
+
+				++defname;
+			}
 		}
 	}
 
